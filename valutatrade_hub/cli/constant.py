@@ -1,0 +1,6 @@
+REGISETER_COMMAND = "register"
+LOGIN_COMMAND = "login"
+SHOW_PORTFOLIO_COMMAD = "show-portfolio"
+BUY_COMMAND = "buy"
+SELL_COMMAND = "sell"
+GET_RATE_COMMAND = "get-rate"
