@@ -1,12 +1,13 @@
-import os
-from datetime import datetime, timedelta
 
-import valutatrade_hub.core.constant as const
+import valutatrade_hub.core.currencies as currencies
 import valutatrade_hub.core.models as models
 import valutatrade_hub.core.utils as u
+import valutatrade_hub.decorators as dec
+from valutatrade_hub.infra.database import PortfolioDatabase, RateDatabase, UserDatabase
+from valutatrade_hub.infra.settings import SettingsLoader
 
 
-def handle_register(args):
+def handle_register(args, user_repo, portfolio_repo):
     if len(args) != 5:
         raise ValueError("Неправильный ввод")
     
@@ -16,37 +17,33 @@ def handle_register(args):
         raise ValueError("Второй аргумент: --password <str>")
     username = args[2]
     password = args[4]
-    register(username, password)    
+    register(username, password, user_repo, portfolio_repo)    
 
-def register(username, password):
-    users = u.load_users()
-    for user in users:
-        if user.get("username", "") == username:
-            raise ValueError(f"Имя пользователя '{username}' уже занято")
-    
-    id = 0
-    if len(users) != 0:
-        last_user = users[len(users) - 1]
-        id = last_user.get("user_id", 0) + 1
+def register(
+        username: str, 
+        password: str, 
+        user_repo: UserDatabase,
+        portfolio_repo: PortfolioDatabase
+        ):
+    user = user_repo.find(username)
+    if user is not None:
+        raise ValueError(f"Имя пользователя '{username}' уже занято")
+    id = user_repo.get_next_id()
     
     new_user = models.User(
         id, 
         username, 
         password=password, 
     )
-    users.append(new_user.to_dict())
-    u.save_users(users)
     
-    portfolios = u.load_portfolio()
-    portfolio = models.Portfolio(id)
-    portfolios.append(portfolio.to_dict())
-    u.save_porfolio(portfolios)
+    user_repo.add(new_user)
+    portfolio_repo.add(models.Portfolio(id))
 
     print(f"Пользователь '{username}' зарегистрирован (id={id})." \
           f"Войдите: login --username {username} --password ****")
 
 
-def handle_login(args):
+def handle_login(args, user_repo):
     if len(args) != 5:
         raise ValueError("Неправильный ввод")
     
@@ -56,27 +53,21 @@ def handle_login(args):
         raise ValueError("Второй аргумент: --password <str>")
     username = args[2]
     password = args[4]
-    user = login(username, password)
+    user = login(username, password, user_repo)
     return user
 
-def login(username, password):
-    users = u.load_users()
-    user_found = None
-    for user in users:
-        if user.get("username", "") == username:
-            user_found = user
-    
-    if not user_found:
+def login(username, password, user_repo: UserDatabase):
+    user = user_repo.find(username)
+    if not user:
         raise ValueError(f"Пользователь '{username}' не найден")
-    
-    objUser = models.User.from_dict(user_found)
-    if not objUser.verify_password(password):
+
+    if not user.verify_password(password):
         raise ValueError("Неверный пароль")
     
     print(f"Вы вошли как '{username}'")
-    return objUser
+    return user
 
-def handle_show_portfolio(args, user):
+def handle_show_portfolio(args, user, portfolio_repo):
     base = "USD"
     if len(args) == 3:
         if args[1] == "--base":
@@ -89,19 +80,14 @@ def handle_show_portfolio(args, user):
     if user is None:
         raise ValueError("Сначала выполните логин")
         
-    show_portfolio(user, base)
+    show_portfolio(user, base, portfolio_repo)
         
-def show_portfolio(user: models.User, base: str):
-    portfolios = u.load_portfolio()
-    portfolio_found = None
-    for portfolio in portfolios:
-        if portfolio["user_id"] == user.user_id:
-            portfolio_found = portfolio
-    
-    if not portfolio_found:
+def show_portfolio(user: models.User, base: str, portfolio_repo: PortfolioDatabase):
+    portfolio = portfolio_repo.find_by_user(user.user_id) 
+    if not portfolio:
         raise ValueError("Портфель пользователя не найден")
     
-    wallets = portfolio_found["wallets"]
+    wallets = portfolio["wallets"]
     if not wallets:
         print("Нет кошельков")
 
@@ -118,7 +104,7 @@ def show_portfolio(user: models.User, base: str):
 def calculate_rate(fromCurrency, toCurrency):
     pass
 
-def handle_buy(args, user):
+def handle_buy(args, user, portfolio_repo):
     if len(args) != 5:
         raise ValueError("Неправильная команда")
     
@@ -134,24 +120,17 @@ def handle_buy(args, user):
     if not user:
         raise ValueError("Сначала выполните логин")
     
-    buy(user, currency, amount)
+    buy(user, currency, amount, portfolio_repo)
 
-def buy(user, currency, amount):
-    portfolios = u.load_portfolio()
-    portfolio_found = None
-    pos = 0
-    for i, portfolio in enumerate(portfolios):
-        if portfolio["user_id"] == user.user_id:
-            portfolio_found = portfolio
-            pos = i
-            break
+@dec.log_action
+def buy(user, currency, amount, portfolio_repo: PortfolioDatabase):
+    currencies.get_currency(currency)
     
-    if not portfolio_found:
+    portfolio = portfolio_repo.find_by_user(user.user_id) 
+    if not portfolio:
         raise ValueError("Портфель пользователя не найден")
     
-    course = 1500 #TODO: change get_rate
-    
-    portfolio = models.Portfolio.from_dict(portfolio_found)
+    rate = 1500 #TODO: change get_rate
     
     wallet = portfolio.get_wallet(currency)
     if not wallet:
@@ -160,15 +139,15 @@ def buy(user, currency, amount):
     info = wallet.get_balance_info()
     wallet.deposit(amount)
 
-    portfolios[pos] = portfolio.to_dict()
-    u.save_porfolio(portfolios)
+    portfolio_repo.update(portfolio)
 
-    print(f"Покупка выполнена: {amount} {currency} по курсу {course} USD/{currency}")
+    print(f"Покупка выполнена: {amount} {currency} по курсу {rate} USD/{currency}")
     print("Изменения в портфеле: ")
     print(f'{currency}: было {info["balance"]} -> стало {info["balance"] + amount}')
-    print(f"Оценочная стоимость покупки: {amount * course} USD")
+    print(f"Оценочная стоимость покупки: {amount * rate} USD")
+    return rate
 
-def handle_sell(args, user):
+def handle_sell(args, user, portfolio_repo):
     if len(args) != 5:
         raise ValueError("Неправильная команда")
     
@@ -184,43 +163,37 @@ def handle_sell(args, user):
     if not user:
         raise ValueError("Сначала выполните логин")
     
-    sell(user, currency, amount)
+    sell(user, currency, amount, portfolio_repo)
 
-def sell(user, currency, amount):
-    portfolios = u.load_portfolio()
-    portfolio_found = None
-    pos = 0
-    for i, portfolio in enumerate(portfolios):
-        if portfolio["user_id"] == user.user_id:
-            portfolio_found = portfolio
-            pos = i
-            break
+@dec.log_action
+def sell(user, currency, amount, portfolio_repo: PortfolioDatabase):
+    currencies.get_currency(currencies)
 
-    if not portfolio_found:
+    portfolio = portfolio_repo.find_by_user(user.user_id)
+    if not portfolio:
         raise ValueError("Портфель пользователя не найден")
     
-    course = 1500 #TODO: change get_rate
+    rate = 1500 #TODO: change get_rate
     
-    portfolio = models.Portfolio.from_dict(portfolio_found)
     wallet = portfolio.get_wallet(currency)
     if not wallet:
         print(f"У вас нет кошелька {currency}" \
             "Добавьте валюту: она создаётся автоматически при первой покупке."
         )
+        raise
 
     info = wallet.get_balance_info()
-
     wallet.withdraw(amount)
 
-    portfolios[pos] = portfolio.to_dict()
-    u.save_porfolio(portfolios)
+    portfolio_repo.update(portfolio)
 
-    print(f'Продажа выполнена: {amount} {currency} по курсу 59800.00 USD/BTC')
+    print(f'Продажа выполнена: {amount} {currency} по курсу {rate} USD/BTC')
     print("Изменения в портфеле:")
     print(f"- {currency}: было {info["balance"]} → стало {info['balance'] - amount}")
-    print(f"Оценочная выручка: {amount * course} USD")
+    print(f"Оценочная выручка: {amount * rate} USD")
+    return rate
     
-def handle_get_rate(args):
+def handle_get_rate(args, rate_repo, settings):
     if len(args) != 5:
         raise ValueError("Неправильная команда")
     
@@ -232,22 +205,21 @@ def handle_get_rate(args):
     
     fromArg = args[2]
     toArg = args[4]
-    get_rate(fromArg, toArg)
+    get_rate(fromArg, toArg, rate_repo, settings)
 
-def get_rate(fromArg: str, toArg: str):
+def get_rate(fromArg: str, 
+             toArg: str, 
+             rate_repo: RateDatabase,
+             settings: SettingsLoader):
+    currencies.get_currency(fromArg)
+    currencies.get_currency(toArg)
+
     course = fromArg + "_" + toArg
-    rates = u.load_rates()
-
-    info = rates.get(course)
-    updated_at = info.get("updated_at",
-                           datetime.now() - timedelta(seconds=const.RATE_TTL_SEC))
-    if not info or datetime.now() > updated_at + timedelta(seconds=const.RATE_TTL_SEC):
-        info = parser(course)
-        rates[course] = info
+    ttl = settings.get("rate_ttl")
+    
+    info = rate_repo.get(course, ttl)
 
     print(f'Курс {fromArg} -> {toArg}: {info["rate"]}' \
-        f'(обновлено: {info["updated_at"]})'
-    )
+        f'(обновлено: {info["updated_at"]})')
 
-def parser(course):
-    pass
+    return info["rate"], info["updated_at"]

@@ -1,9 +1,11 @@
 import copy
 import hashlib
-import secrets
 import os
+import secrets
 from datetime import datetime
-from typing import Optional, Dict
+from typing import Dict, Optional
+
+from valutatrade_hub.core.exceptions import InsufficientFundsError
 
 
 class User:
@@ -154,7 +156,11 @@ class Wallet:
             raise ValueError("Снятие должно быть положительным числом")
         
         if self._balance - amount < 0:
-            raise ValueError("Недостаточно средств")
+            raise InsufficientFundsError(
+                self._balance,
+                amount,
+                self.currency_code
+            )
         
         self._balance -= amount
 
@@ -182,7 +188,6 @@ class Wallet:
         }
 
 class Portfolio:
-    _base_currency_code = 'USD'
     def __init__(self, user_id: int, wallets: Dict[str, Wallet] = dict()):
         if not isinstance(wallets, Dict[str, Wallet]):
             raise TypeError("неверный тип кошельков")

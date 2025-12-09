@@ -4,3 +4,7 @@ SHOW_PORTFOLIO_COMMAD = "show-portfolio"
 BUY_COMMAND = "buy"
 SELL_COMMAND = "sell"
 GET_RATE_COMMAND = "get-rate"
+
+USER_KEY = "user_data"
+PORTFOLIO_KEY = "portfolio_data"
+RATE_KEY = "rate_data"

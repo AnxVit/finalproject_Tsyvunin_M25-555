@@ -1,0 +1,7 @@
+{
+    "user_data": "./data/users.json",
+    "portfolio_data": "./data/portfolios.json",
+    "rate_data": "./data/rates.json",
+
+    "rate_ttl": 300
+}

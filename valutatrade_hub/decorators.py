@@ -1,0 +1,194 @@
+import json
+import os
+from datetime import datetime
+from functools import wraps
+from pathlib import Path
+
+import valutatrade_hub.logging_config as conf
+
+
+def log_action(func):
+    def decorator(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            log = LogBuilder(
+                files_path=conf.LOG_DIR,
+                level=conf.LEVEL,
+                format=conf.FORMAT
+            ) #TODO
+            log.function(func)
+            log.user(kwargs.get("user", None))
+            log.currency(kwargs.get("currency", None))
+            log.amount(kwargs.get("amount", None))
+            try:
+                value = func(*args, **kwargs)
+                log.timestamp()
+                log.rate(value)
+                log.base("USD")
+                log.result("OK")
+                log.full_log()
+                log.save_log()
+            except Exception as e:
+                log.timestamp()
+                log.result("ERROR")
+                log.error_msg(e)
+                log.full_log()
+                log.save_log()
+                raise e
+            
+            return None
+        return wrapper
+    return decorator
+
+
+class LogBuilder:
+    def __init__(self, 
+                files_path: str,
+                level: str = "INFO", 
+                format: str = "TEXT"):
+        self.format = format
+        self.level = level
+        self._files_path = files_path
+        match format:
+            case "TEXT":
+                self.log_msg = ""
+            case "JSON":
+                self.log_msg = {}
+            case _:
+                raise ValueError("Неизвестный формат")
+
+    def function(self, func):
+        match self.format:
+            case "TEXT":
+                self.log_msg += func.__name__.upper() + " "
+            case "JSON":
+                self.log_msg["FUNC"] = func.__name__.upper() + " "
+            case _:
+                raise ValueError("Неизвестный формат")
+
+
+    def user(self, user):
+        if not user:
+            match self.format:
+                case "TEXT":
+                    self.log_msg += f"user='{user.username()}' "
+                case "JSON":
+                    self.log_msg["user"] = user.username()
+                case _:
+                    raise ValueError("Неизвестный формат")
+    
+    def currency(self, currency):
+        if not currency:
+            match self.format:
+                case "TEXT":
+                    self.log_msg += f"currency={currency} "
+                case "JSON":
+                    self.log_msg["currency"] = currency
+                case _:
+                    raise ValueError("Неизвестный формат")
+    
+    def amount(self, amount):
+        if not amount:
+            match self.format:
+                case "TEXT":
+                    self.log_msg += f"amount={amount} "
+                case "JSON":
+                    self.log_msg["amount"] = amount
+                case _:
+                    raise ValueError("Неизвестный формат")
+
+    def rate(self, rate):
+        match self.format:
+            case "TEXT":
+                self.log_msg += f"rate={rate} "
+            case "JSON":
+                self.log_msg["rate"] = rate
+            case _:
+                raise ValueError("Неизвестный формат")
+
+    def base(self, base):
+        match self.format:
+            case "TEXT":
+                self.log_msg += f"base={base} "
+            case "JSON":
+                self.log_msg["base"] = base
+            case _:
+                raise ValueError("Неизвестный формат")
+
+    def result(self, result):
+        match self.format:
+            case "TEXT":
+                self.log_msg += f"result={result} "
+            case "JSON":
+                self.log_msg["result"] = result
+            case _:
+                raise ValueError("Неизвестный формат")
+
+    def error_msg(self, msg):
+        match self.format:
+            case "TEXT":
+                self.log_msg += f"error_message={msg} "
+            case "JSON":
+                self.log_msg["error_message"] = msg
+            case _:
+                raise ValueError("Неизвестный формат")
+
+    def timestamp(self):
+        match self.format:
+            case "TEXT":
+                self.log_msg += datetime.now().isoformat() + " " + self.log_msg
+            case "JSON":
+                self.log_msg["TIMESTAMP"] = datetime.now().isoformat()
+            case _:
+                raise ValueError("Неизвестный формат")
+
+    def full_log(self):
+        match self.format:
+            case "TEXT":
+                return self.level + " " + self.log_msg
+            case "JSON":
+                self.log_msg["LEVEL"] = self.level
+                return self.log_msg
+            case _:
+                raise ValueError("Неизвестный формат")
+            
+    def save_log(self):
+        filename = self._filename()
+
+        if self.level == "DEBUG":
+            print(self.log_msg)
+
+        with open(self._file_path + filename, "a", encoding="utf-8") as f:
+            match self.format:
+                case "TEXT":
+                    f.write(self.log_msg + "\n")
+                case "JSON":
+                    json.dump(self.log_msg, f, ensure_ascii=False)
+                case _:
+                    raise ValueError("Неизвестный формат")
+                
+    def _filename(self):
+        filename = conf.LOG_FILE + '.log'
+        if not os.path.isdir(self._files_path):
+            os.mkdir(self._files_path)
+            return filename
+        number = 0
+        log_dir = Path(self._files_path)
+        log_files = sorted(log_dir.glob("*.log"), key=os.path.getmtime, reverse=True)
+        if log_files:
+            latest_log = log_files[0]
+            name = latest_log.name.split(".")[0]
+            list_name = name.split('_', maxsplit=2)
+            if len(list_name) == 2:
+                number = int(list_name[1])
+            
+            size_bytes = latest_log.stat().st_size
+            if size_bytes > conf.MAX_SIZE:
+                with open(self._files_path + conf.LOG_FILE, "w", encoding="utf-8") as f:
+                    filename = conf.LOG_FILE + str(number + 1) + '.log'
+            else:
+                filename = conf.LOG_FILE + str(number) + '.log'
+        else:
+            with open(self._files_path + filename, "w", encoding="utf-8"):
+                pass
+        return filename
