@@ -6,7 +6,7 @@ class InsufficientFundsError(Exception):
 
 class CurrencyNotFoundError(Exception):
     def __init__(self, code):
-        msg = f"Неизвестная валюта '{code}'"
+        msg = f"Неизвестная валюта: '{code}'"
         super().__init__(msg)
 
 class ApiRequestError(Exception):

@@ -2,6 +2,7 @@
     "user_data": "./data/users.json",
     "portfolio_data": "./data/portfolios.json",
     "rate_data": "./data/rates.json",
+    "exchange_rate_data": "./data/exchange_rates.json",
 
-    "rate_ttl": 300
+    "rate_ttl": 30000
 }

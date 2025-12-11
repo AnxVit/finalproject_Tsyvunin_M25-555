@@ -25,7 +25,7 @@ class User:
         self._username = username
 
         if salt is None:
-            self._salt = os.urandom(8).hex(), 
+            self._salt = os.urandom(8).hex()
         else:
             self._salt = salt
 
@@ -86,7 +86,7 @@ class User:
         self.registration_date = date
 
     def _hash_password(self, password):
-        data = (password + self.salt).encode('utf-8')
+        data = (password + self._salt).encode('utf-8')
         return hashlib.sha256(data).hexdigest()
     
     @staticmethod
@@ -165,7 +165,10 @@ class Wallet:
         self._balance -= amount
 
     def get_balance_info(self):
-        print(f"Валюта: {self.currency_code}, баланс: {self._balance}")
+        return {
+            "balance": self._balance,
+            "currency_code": self.currency_code
+        }
 
     @property
     def balance(self):
@@ -189,11 +192,18 @@ class Wallet:
 
 class Portfolio:
     def __init__(self, user_id: int, wallets: Dict[str, Wallet] = dict()):
-        if not isinstance(wallets, Dict[str, Wallet]):
+        if isinstance(wallets, dict):
+            is_all_strings = all(
+                isinstance(k, str) and isinstance(v, Wallet) 
+                for k, v in wallets.items()
+            )
+            if not is_all_strings:
+                raise TypeError("неверный тип кошельков")
+        else:
             raise TypeError("неверный тип кошельков")
         
         if not isinstance(user_id, int) and user_id < 0:
-            raise ValueError("Id не может быть меньше нуля")
+            raise ValueError("ID не может быть меньше нуля")
         
         self._user_id = user_id
         self._wallets = wallets
@@ -202,13 +212,30 @@ class Portfolio:
         if currency_code in self._wallets:
             raise ValueError("Такой кошелек уже есть")
         
+        
         self._wallets[currency_code] = Wallet(currency_code)
 
-    def get_total_value(self, base_currency: str ='USD'):
-        pass
+
+    def get_total_value(
+            self, 
+            get_rate,
+            base_currency: str ='USD',
+        ):
+        wallet_sum = 0 
+        for currency, value in self._wallets.items():
+            amount = value.balance
+            rate = get_rate(currency, base_currency, False)
+            print(f"- {currency}: {amount} -> {rate * amount} {base_currency}")
+            wallet_sum += rate * amount
+        print("---------------------------------")
+        print(f"Итог: {wallet_sum} {base_currency}")
+        
 
     def get_wallet(self, currency_code: str):
         return self._wallets.get(currency_code, None)
+    
+    def is_wallets_exists(self):
+        return len(self._wallets) > 0
 
     @property
     def user(self):

@@ -26,22 +26,32 @@ class ExchageRateDatabase:
         with open(self._path_exchange, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=4)
 
+    def _load_actual(self):
+         with open(self._path_actual, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data
+
     def _save_actual(self, data):
         with open(self._path_actual, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=4)
 
     def start_update_rate(self, start_update):
         self._start = True
-        self._data = {"pairs": {}, "last_refresh": start_update}
+        data_pairs = self._load_actual().get("pairs")
+        self._data = {"pairs": data_pairs, "last_refresh": start_update}
+        self._temp_data = {}
 
     def update_rate(self, actual_rate: dict):
         if not self._start:
             raise Exception("Начните обновление курсов")
         
         for from_to, info in actual_rate.items():
-            self._data["pairs"][from_to] = info
+            self._temp_data[from_to] = info
 
-    def finish_update(self):
+    def finish_update(self):     
+        for from_to, info in self._temp_data.items():
+            self._data["pairs"][from_to] = info
+        
         self._start = False
         self._save_actual(self._data)
 

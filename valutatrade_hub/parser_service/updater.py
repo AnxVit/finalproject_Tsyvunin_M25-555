@@ -1,6 +1,8 @@
 from datetime import datetime
 from typing import List
 
+from valutatrade_hub.core.exceptions import ApiRequestError
+from valutatrade_hub.decorators import log_parser
 from valutatrade_hub.parser_service.api_clients import BaseApiClient
 from valutatrade_hub.parser_service.storage import ExchageRateDatabase
 
@@ -11,33 +13,62 @@ class RatesUpdater:
         self._clients = clients
     
     def run_update(self):
+        print("INFO: Starting rates update...")
         self._start_update = datetime.now().isoformat()
         self._repo.start_update_rate(self._start_update)
+        sum_rates = 0
+        is_all_success =  True
         for client in self._clients:
-            self._business_logic(client)
+            count_rates = self._business_logic(client)
+            if not count_rates:
+                is_all_success = False
+            else:
+                sum_rates += count_rates
         
-        self._repo.finish_update()
+        if sum_rates != 0:
+            print(f"INFO: Writing {sum_rates} rates to data/rates.json...")
+            self._repo.finish_update()
+        if not is_all_success:
+            print("Update completed with errors. Check logs/parser.log for details.")
+        else:
+            print(f"Update successful. Total rates updated: {sum_rates}."\
+                  f"Last refresh: {self._start_update}")
 
     def run_update_by_source(self, source):
         self._start_update = datetime.now().isoformat()
         self._repo.start_update_rate(self._start_update)
+        sum_rates = 0
+        is_success =  True
         for client in self._clients:
             if client.name() == source:
-                self._business_logic(client)
+                count_rates = self._business_logic(client)
+                if not count_rates:
+                    is_success = False
+                else:
+                    sum_rates = count_rates
                 break
 
-        self._repo.finish_update()
+        if is_success:
+            print(f"INFO: Writing {sum_rates} rates to data/rates.json...")
+            self._repo.finish_update()
+            print(f"Update successful. Total rates updated: {sum_rates}. "\
+                  f"Last refresh: {self._start_update}")
+        else:
+            print("Update completed with errors. Check logs/parser.log for details.")
 
+    @log_parser
     def _business_logic(self, client: BaseApiClient):
-        #try:
-        raw_data = client.fetch_rates()
-        #except ApiRequestError as e:
-            #print(e) #TODO: change?
-            #return
-
+        try:
+            raw_data = client.fetch_rates()
+        except ApiRequestError as e:
+            print(f"ERROR: Failed to fetch from {client.name()}: {e}.")
+            raise e
+        
         exchange_rate, rate = self._normalize_data(raw_data, client)
+        print(f"INFO: Fetching from {client.name()}... OK ({len(rate)} rates)")
         self._repo.add_exchange(exchange_rate)
         self._repo.update_rate(rate)
+        return len(rate)
 
     def _normalize_data(self, raw_data: dict, client: BaseApiClient):
         exchange_rate_data = {}
@@ -68,5 +99,3 @@ class RatesUpdater:
             rate_data[from_to] = actual_rate
         
         return exchange_rate_data, rate_data
-    
-    

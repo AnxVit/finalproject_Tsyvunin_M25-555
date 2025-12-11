@@ -67,6 +67,10 @@ class CoinGeckoClient(BaseApiClient):
                 if name == crypto:
                     target_code = code
                     break
+
+            if len(course) == 0:
+                raise ApiRequestError("bad request")
+            
             for fiat, rate in course.items():
                 from_to = target_code + "_" + fiat.upper()
                 res[from_to] = rate
@@ -105,8 +109,7 @@ class ExchangeRateApiClient(BaseApiClient):
                 raise ApiRequestError(e)
             
             parse_response, status = self._parse_response(response.json())
-            if isinstance(status, StatusError):
-                raise ApiRequestError(status.result())
+
             end = time.time()
             request_ms = int((end - start)* 1000)
             etag = response.headers.get('etag')
@@ -124,9 +127,6 @@ class ExchangeRateApiClient(BaseApiClient):
         if not isinstance(response, dict):
             raise ValueError("ответ должен быть в формате json")
         res = {}
-        req_result = response.get("result", "")
-        if req_result != "success":
-            return {}, StatusError(response.get("error-type"))
         base_code = response.get("base_code", "")
         conversion_rates = response.get("conversion_rates", {})
         for fiat in self.currency:
@@ -136,7 +136,7 @@ class ExchangeRateApiClient(BaseApiClient):
                 continue
             res[from_to] = rate
 
-        return res, StatusSuccess()
+        return res
         
 
     def name(self):
@@ -150,24 +150,3 @@ class ExchangeRateApiClient(BaseApiClient):
         self._meta = None
         return meta
 
-class BaseStatus(ABC):
-    def __init__(self):
-        pass
-    
-    @abstractmethod
-    def result(self):
-        pass
-
-class StatusSuccess(BaseStatus):
-    def __init__(self):
-        pass
-
-    def result(self):
-        return "success"
-
-class StatusError(BaseStatus):
-    def __init__(self, message):
-        self._message = message
-
-    def result(self):
-        return self._message
