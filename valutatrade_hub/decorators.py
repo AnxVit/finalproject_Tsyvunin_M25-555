@@ -5,48 +5,72 @@ from functools import wraps
 from pathlib import Path
 
 import valutatrade_hub.logging_config as conf
+from valutatrade_hub.core.exceptions import ApiRequestError
 
+
+def log_parser(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        log = LogBuilder(
+            files_path=conf.LOG_DIR,
+            file_name=conf.LOG_PARSER_FILE,
+            format=conf.FORMAT
+        )
+        log.function(func)
+        try:
+            res = func(*args, **kwargs)
+            log.timestamp()
+            log.result("OK")
+            log.full_log()
+            log.save_log()
+            return res
+        except ApiRequestError as e:
+            log.error_msg(e)
+            log.full_log()
+            log.save_log()
+            raise e
+    return wrapper
 
 def log_action(func):
-    def decorator(func):
-        @wraps(func)
-        def wrapper(*args, **kwargs):
-            log = LogBuilder(
-                files_path=conf.LOG_DIR,
-                level=conf.LEVEL,
-                format=conf.FORMAT
-            ) #TODO
-            log.function(func)
-            log.user(kwargs.get("user", None))
-            log.currency(kwargs.get("currency", None))
-            log.amount(kwargs.get("amount", None))
-            try:
-                value = func(*args, **kwargs)
-                log.timestamp()
-                log.rate(value)
-                log.base("USD")
-                log.result("OK")
-                log.full_log()
-                log.save_log()
-            except Exception as e:
-                log.timestamp()
-                log.result("ERROR")
-                log.error_msg(e)
-                log.full_log()
-                log.save_log()
-                raise e
-            
-            return None
-        return wrapper
-    return decorator
+    @wraps(func)
+    def wrapper(self, *args, **kwargs):
+        log = LogBuilder(
+            files_path=conf.LOG_DIR,
+            file_name=conf.LOG_ACTION_FILE,
+            level=conf.LEVEL,
+            format=conf.FORMAT
+        )
+        log.function(func)
+        log.currency(kwargs.get("currency", None))
+        log.amount(kwargs.get("amount", None))
+        user = getattr(self, '_user')
+        log.user(user)
+        try:
+            rate = func(self, *args, **kwargs)
+            log.timestamp()
+            log.rate(rate)
+            log.base("USD")
+            log.result("OK")
+            log.full_log()
+            log.save_log()
+        except Exception as e:
+            log.timestamp()
+            log.result("ERROR")
+            log.error_msg(e)
+            log.full_log()
+            log.save_log()
+            raise e
+    return wrapper
 
 
 class LogBuilder:
     def __init__(self, 
                 files_path: str,
+                file_name: str,
                 level: str = "INFO", 
                 format: str = "TEXT"):
         self.format = format
+        self._file_name = file_name
         self.level = level
         self._files_path = files_path
         match format:
@@ -68,17 +92,17 @@ class LogBuilder:
 
 
     def user(self, user):
-        if not user:
+        if user is not None:
             match self.format:
                 case "TEXT":
-                    self.log_msg += f"user='{user.username()}' "
+                    self.log_msg += f"user='{user.username}' "
                 case "JSON":
-                    self.log_msg["user"] = user.username()
+                    self.log_msg["user"] = user.username
                 case _:
                     raise ValueError("Неизвестный формат")
     
     def currency(self, currency):
-        if not currency:
+        if currency is not None:
             match self.format:
                 case "TEXT":
                     self.log_msg += f"currency={currency} "
@@ -88,7 +112,7 @@ class LogBuilder:
                     raise ValueError("Неизвестный формат")
     
     def amount(self, amount):
-        if not amount:
+        if amount is not None:
             match self.format:
                 case "TEXT":
                     self.log_msg += f"amount={amount} "
@@ -136,7 +160,7 @@ class LogBuilder:
     def timestamp(self):
         match self.format:
             case "TEXT":
-                self.log_msg += datetime.now().isoformat() + " " + self.log_msg
+                self.log_msg = datetime.now().isoformat() + " " + self.log_msg
             case "JSON":
                 self.log_msg["TIMESTAMP"] = datetime.now().isoformat()
             case _:
@@ -145,10 +169,9 @@ class LogBuilder:
     def full_log(self):
         match self.format:
             case "TEXT":
-                return self.level + " " + self.log_msg
+                self.log_msg = self.level + " " + self.log_msg
             case "JSON":
-                self.log_msg["LEVEL"] = self.level
-                return self.log_msg
+                self.log_msg = self.log_msg["LEVEL"] = self.level
             case _:
                 raise ValueError("Неизвестный формат")
             
@@ -158,7 +181,7 @@ class LogBuilder:
         if self.level == "DEBUG":
             print(self.log_msg)
 
-        with open(self._file_path + filename, "a", encoding="utf-8") as f:
+        with open(self._files_path + filename, "a", encoding="utf-8") as f:
             match self.format:
                 case "TEXT":
                     f.write(self.log_msg + "\n")
@@ -168,7 +191,7 @@ class LogBuilder:
                     raise ValueError("Неизвестный формат")
                 
     def _filename(self):
-        filename = conf.LOG_FILE + '.log'
+        filename = self._file_name + '.log'
         if not os.path.isdir(self._files_path):
             os.mkdir(self._files_path)
             return filename
@@ -184,10 +207,11 @@ class LogBuilder:
             
             size_bytes = latest_log.stat().st_size
             if size_bytes > conf.MAX_SIZE:
-                with open(self._files_path + conf.LOG_FILE, "w", encoding="utf-8") as f:
-                    filename = conf.LOG_FILE + str(number + 1) + '.log'
+                filename = self._file_name + "_" + str(number + 1) + '.log'
+                with open(self._files_path + filename, "w", encoding="utf-8"):
+                    pass
             else:
-                filename = conf.LOG_FILE + str(number) + '.log'
+                filename = self._file_name + "_" + str(number) + '.log'
         else:
             with open(self._files_path + filename, "w", encoding="utf-8"):
                 pass

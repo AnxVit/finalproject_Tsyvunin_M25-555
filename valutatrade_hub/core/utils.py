@@ -9,7 +9,23 @@ def parse_str_to_numeric(value):
     float
     '''
     try:
-        int_val = float(value)
+        float_val = float(value)
+        return float_val
+    except (ValueError, TypeError):
+        raise ValueError(f"Неправльный тип: {type(value)}. Ожидается float")
+
+def parse_str_to_int(value):
+    '''
+    Parse float from str
+    Parameters
+    ----------
+    value: any
+    Returns
+    -------
+    float
+    '''
+    try:
+        int_val = int(value)
         return int_val
     except (ValueError, TypeError):
-        raise ValueError("Неправльный тип amount")
+        raise ValueError(f"Неправльный тип: {type(value)}. Ожидается int")

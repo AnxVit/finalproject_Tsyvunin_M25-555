@@ -38,7 +38,6 @@ class UserDatabase(DatabaseManager):
         if self._cache is None:
             data = super().load()
             self._cache = data
-            return 
         return self._cache
 
     def save(self, data):
@@ -76,7 +75,6 @@ class PortfolioDatabase(DatabaseManager):
         if self._cache is None:
             data = super().load()
             self._cache = data
-            return 
         return self._cache
 
     def save(self, data):
@@ -113,24 +111,37 @@ class RateDatabase(DatabaseManager):
         if self._cache is None:
             data = super().load()
             self._cache = data
-            return 
         return self._cache
-
-    def save(self, data):
-        super().save(data)
-        self._cache = None
 
     def get(self, course, ttl):
         data = self.load()
-        info = data.get(course)
-        updated_at = info.get("updated_at",
+        pairs = data["pairs"]
+        info = pairs.get(course)
+        if info is None:
+            return None
+        updated_at_str = info.get("updated_at",
                             datetime.now() - timedelta(seconds=ttl))
-        if not info or datetime.now() > updated_at + timedelta(seconds=ttl):
-            info = self._update_course(course)
-            data[course] = info
-            self.save(data)
+        updated_at = datetime.fromisoformat(updated_at_str)
+        if datetime.now() > updated_at + timedelta(seconds=ttl):
+            return None
     
         return info
-
-    def _update_course(self, course):
-        pass
+    
+    def show_rates(self, course, top):
+        data = self.load()
+        pairs = data["pairs"]
+        last_refresh = data["last_refresh"]
+        
+        if course is not None:
+            info = pairs.get(course)
+            return [(course, info)], last_refresh
+    
+        if top is not None:
+            sorted_rates = sorted(
+                pairs.items(), 
+                key=lambda x: x[1]['rate'], 
+                reverse=True
+            )
+            return sorted_rates[:top], last_refresh
+    
+        return list(pairs), last_refresh
