@@ -14,7 +14,8 @@ def log_parser(func):
         log = LogBuilder(
             files_path=conf.LOG_DIR,
             file_name=conf.LOG_PARSER_FILE,
-            format=conf.FORMAT
+            format=conf.FORMAT,
+            ext=conf.LOG_EXT
         )
         log.function(func)
         try:
@@ -38,7 +39,8 @@ def log_action(func):
             files_path=conf.LOG_DIR,
             file_name=conf.LOG_ACTION_FILE,
             level=conf.LEVEL,
-            format=conf.FORMAT
+            format=conf.FORMAT,
+            ext=conf.LOG_EXT
         )
         log.function(func)
         log.currency(kwargs.get("currency", None))
@@ -68,11 +70,13 @@ class LogBuilder:
                 files_path: str,
                 file_name: str,
                 level: str = "INFO", 
-                format: str = "TEXT"):
+                format: str = "TEXT",
+                ext: str = ".log"):
         self.format = format
         self._file_name = file_name
         self.level = level
         self._files_path = files_path
+        self._ext = ext
         match format:
             case "TEXT":
                 self.log_msg = ""
@@ -191,13 +195,17 @@ class LogBuilder:
                     raise ValueError("Неизвестный формат")
                 
     def _filename(self):
-        filename = self._file_name + '.log'
+        filename = self._file_name + self._ext
         if not os.path.isdir(self._files_path):
             os.mkdir(self._files_path)
             return filename
         number = 0
         log_dir = Path(self._files_path)
-        log_files = sorted(log_dir.glob("*.log"), key=os.path.getmtime, reverse=True)
+        log_files = sorted(
+            log_dir.glob(f"*{self._ext}"), 
+            key=os.path.getmtime, 
+            reverse=True
+        )
         if log_files:
             latest_log = log_files[0]
             name = latest_log.name.split(".")[0]
@@ -207,11 +215,11 @@ class LogBuilder:
             
             size_bytes = latest_log.stat().st_size
             if size_bytes > conf.MAX_SIZE:
-                filename = self._file_name + "_" + str(number + 1) + '.log'
+                filename = self._file_name + "_" + str(number + 1) + self._ext
                 with open(self._files_path + filename, "w", encoding="utf-8"):
                     pass
             else:
-                filename = self._file_name + "_" + str(number) + '.log'
+                filename = self._file_name + "_" + str(number) + self._ext
         else:
             with open(self._files_path + filename, "w", encoding="utf-8"):
                 pass

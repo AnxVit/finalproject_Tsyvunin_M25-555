@@ -4,3 +4,4 @@ MAX_SIZE = 1000000
 LOG_DIR = "./log/"
 LOG_ACTION_FILE = "action"
 LOG_PARSER_FILE = "parser"
+LOG_EXT = ".log"

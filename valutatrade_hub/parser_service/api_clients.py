@@ -12,7 +12,8 @@ class BaseApiClient(ABC):
     @abstractmethod
     def fetch_rates() -> dict:
         pass
-
+    
+    @property
     @abstractmethod
     def name() -> str:
         pass 
@@ -23,10 +24,9 @@ class BaseApiClient(ABC):
 
 class CoinGeckoClient(BaseApiClient):
     def __init__(self, config: ParserConfig):
-        self._url = config.dialer.COINGECKO_URL
-        self._timeout = config.dialer.REQUEST_TIMEOUT
-
         self.currency = config.currency
+        self._config = config.dialer.coingecko
+        self._settings = config.dialer.settings
 
     def fetch_rates(self):
         cryptos = list(map(
@@ -35,10 +35,11 @@ class CoinGeckoClient(BaseApiClient):
         )
         ids = ','.join(cryptos)
         vs_currencies = ','.join(self.currency.FIAT_CURRENCIES).lower()
-        request = self._url + f"?ids={ids}&vs_currencies={vs_currencies}"
+        request = self._config.COINGECKO_URL
+        request += f"?ids={ids}&vs_currencies={vs_currencies}"
         try:
             start = time.time()
-            response = requests.get(request, timeout=self._timeout)
+            response = requests.get(request, timeout=self._settings.REQUEST_TIMEOUT)
             response.raise_for_status()
         except HTTPError as e:
             raise ApiRequestError(f"status: {e.response.status_code}")
@@ -46,8 +47,8 @@ class CoinGeckoClient(BaseApiClient):
             raise ApiRequestError(e)
 
         end = time.time()
-        request_ms = int((end - start)* 1000)
-        etag = response.headers.get('etag')
+        request_ms = int((end - start)* self._settings.ETAG)
+        etag = response.headers.get(self._settings.ETAG)
         meta = {
             "raw_id": cryptos,
             "request_ms": request_ms,
@@ -76,8 +77,9 @@ class CoinGeckoClient(BaseApiClient):
                 res[from_to] = rate
         return res
 
+    @property
     def name(self):
-        return "CoinGecko"
+        return self._config.COINGECKO
     
     def _save_last_meta(self, meta):
         self._meta = meta
@@ -89,11 +91,9 @@ class CoinGeckoClient(BaseApiClient):
     
 class ExchangeRateApiClient(BaseApiClient):
     def __init__(self, config: ParserConfig):
-        self._url = config.dialer.EXCHANGERATE_API_URL
-        self._key = config.dialer.EXCHANGERATE_API_KEY
-        self._timeout = config.dialer.REQUEST_TIMEOUT
-
-        self.currency = config.currency.FIAT_CURRENCIES
+        self.currency = config.currency
+        self._config = config.dialer.exchangerate_api
+        self._settings = config.dialer.settings
 
     def fetch_rates(self):
         res = {}
@@ -101,7 +101,7 @@ class ExchangeRateApiClient(BaseApiClient):
             request = self._url + f"/{self._key}/latest/{fiat.lower()}"
             try:
                 start = time.time()
-                response = requests.get(request, timeout=self._timeout)
+                response = requests.get(request, timeout=self._settings.REQUEST_TIMEOUT)
                 response.raise_for_status()
             except HTTPError as e:
                 raise ApiRequestError(f"status: {e.response.status_code}")
@@ -111,13 +111,13 @@ class ExchangeRateApiClient(BaseApiClient):
             parse_response, status = self._parse_response(response.json())
 
             end = time.time()
-            request_ms = int((end - start)* 1000)
-            etag = response.headers.get('etag')
+            request_ms = int((end - start)* self._settings.MILLISECOND_MULTI)
+            etag = response.headers.get(self._settings.ETAG)
             meta = {
                 "raw_id": fiat.lower(),
                 "request_ms": request_ms,
                 "etag": etag,
-                "status_code": 200
+                "status_code": self._settings.SUCCESS_CODE
             } 
             self._save_last_meta(meta)
             res.update(parse_response)
@@ -138,9 +138,9 @@ class ExchangeRateApiClient(BaseApiClient):
 
         return res
         
-
+    @property
     def name(self):
-        return "ExchangeRate-API"
+        return self._config.EXCHANGERATE_API
     
     def _save_last_meta(self, meta):
         self._meta = meta

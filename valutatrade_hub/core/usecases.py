@@ -143,7 +143,7 @@ class UseCases:
             portfolio.add_currency(currency)
             wallet = portfolio.get_wallet(currency)
 
-        info = wallet.get_balance_info()
+        balance = wallet.balance
         wallet.deposit(amount)
 
         self._portfolio_repo.update(portfolio)
@@ -151,7 +151,7 @@ class UseCases:
         print(f"Покупка выполнена: {amount} {currency} "\
               f"по курсу {rate} {self._base_currency}/{currency}")
         print("Изменения в портфеле: ")
-        print(f'{currency}: было {info["balance"]} -> стало {info["balance"] + amount}')
+        print(f'{currency}: было {balance} -> стало {balance + amount}')
         print(f"Оценочная стоимость покупки: {amount * rate} {self._base_currency}")
         return rate
 
@@ -192,7 +192,7 @@ class UseCases:
             )
             raise ValueError("Отсутствие кошелька")
 
-        info = wallet.get_balance_info()
+        balance = wallet.balance
         wallet.withdraw(amount)
 
         self._portfolio_repo.update(portfolio)
@@ -200,8 +200,8 @@ class UseCases:
         print(f'Продажа выполнена: {amount} {currency} по курсу' \
               f' {rate} {self._base_currency}/{currency}')
         print("Изменения в портфеле:")
-        was = info["balance"]
-        become = info['balance'] - amount
+        was = balance
+        become = balance - amount
         print(f"- {currency}: было {was} → стало {become}")
         print(f"Оценочная выручка: {amount * rate} {self._base_currency}")
         return rate

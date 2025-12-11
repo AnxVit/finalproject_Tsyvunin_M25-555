@@ -30,16 +30,33 @@ class StorageConfig:
     HISTORY_FILE_PATH: str = "data/exchange_rates.json"
 
 @dataclass
-class NetworkConfig:
-    # Ключ загружается из переменной окружения
-    EXCHANGERATE_API_KEY: str = os.getenv("EXCHANGERATE_API_KEY")
-
-    # Эндпоинты
+class CoinGeckoConfig:
     COINGECKO_URL: str = "https://api.coingecko.com/api/v3/simple/price"
-    EXCHANGERATE_API_URL: str = "https://v6.exchangerate-api.com/v6"
+    COINGECKO = "CoinGecko"
 
-    # Сетевые параметры
+@dataclass
+class ExchangeRateAPIConfig:
+    EXCHANGERATE_API_KEY: str = os.getenv("EXCHANGERATE_API_KEY")
+    EXCHANGERATE_API_URL: str = "https://v6.exchangerate-api.com/v6"
+    EXCHANGERATE_API = "ExchangeRate-API"
+
+@dataclass
+class SettingsConfig:
     REQUEST_TIMEOUT: int = 10 
+    SUCCESS_CODE: int = 200
+    MILLISECOND_MULTI: int = 1000
+    ETAG: str = "etag"
+
+@dataclass
+class NetworkConfig:
+    coingecko: CoinGeckoConfig = field(default_factory=CoinGeckoConfig)
+
+    exchangerate_api: ExchangeRateAPIConfig = field(
+        default_factory=ExchangeRateAPIConfig
+    )
+    
+    settings: SettingsConfig = field(default_factory=SettingsConfig)
+    
 
 @dataclass
 class ParserConfig:

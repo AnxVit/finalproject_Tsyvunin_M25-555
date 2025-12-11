@@ -14,7 +14,7 @@ class DatabaseManager:
             print("Возврат существующего экземпляра DatabaseManager")
         return cls.__instance
     
-    def __init__(self, path):
+    def __init__(self, path: str):
         if not hasattr(self, '_initialized'):
             self._path = path
             self._initialized = True
@@ -24,7 +24,7 @@ class DatabaseManager:
             data = json.load(f)
             return data
         
-    def save(self, data):
+    def save(self, data: dict):
         with open(self._path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=4)
 

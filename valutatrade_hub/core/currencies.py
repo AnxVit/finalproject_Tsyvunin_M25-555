@@ -3,6 +3,7 @@ from abc import ABC, abstractmethod
 
 from valutatrade_hub.core.exceptions import CurrencyNotFoundError
 
+CURRENCY_FORMAT_REGEX = r'^[A-Z]{2,5}$'
 
 class Currency(ABC):
     def __init__(self, name: str, code: str):
@@ -14,7 +15,7 @@ class Currency(ABC):
         if len(name) == 0:
             raise ValueError("Имя не может быть пустым")
         
-        if not bool(re.match(r'^[A-Z]{2,5}$', code)):
+        if not bool(re.match(CURRENCY_FORMAT_REGEX, code)):
             raise ValueError("Неправильный формат кода валюты")
         
         self.name = name
