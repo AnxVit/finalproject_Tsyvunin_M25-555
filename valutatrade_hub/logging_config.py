@@ -1,5 +1,5 @@
 FORMAT = "TEXT"
-LEVEL = "DEBUG"
+LEVEL = "INFO"
 MAX_SIZE = 1000000
 LOG_DIR = "./log/"
 LOG_ACTION_FILE = "action"

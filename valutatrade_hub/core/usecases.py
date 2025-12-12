@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import valutatrade_hub.core.currencies as currencies
 import valutatrade_hub.core.models as models
@@ -307,7 +307,7 @@ class UseCases:
         if not portfolio:
             raise ValueError("Портфель пользователя не найден")
         
-        rate = self._get_rate(currency, self._base_currency)
+        rate, _ = self._get_rate(currency, self._base_currency)
         if rate is None:
             return
         
@@ -388,7 +388,7 @@ class UseCases:
         if not portfolio:
             raise ValueError("Портфель пользователя не найден")
         
-        rate = self._get_rate(currency, self._base_currency)
+        rate, _ = self._get_rate(currency, self._base_currency)
         if rate is None:
             return
         
@@ -397,7 +397,7 @@ class UseCases:
             print(f"У вас нет кошелька {currency}. " \
                 "Добавьте валюту: она создаётся автоматически при первой покупке."
             )
-            raise ValueError("Отсутствие кошелька")
+            return ValueError("Отсутсвие кошельков")
 
         balance = wallet.balance
         wallet.withdraw(amount)
@@ -441,13 +441,13 @@ class UseCases:
         
         fromArg = args[2]
         toArg = args[4]
-        rate = self._get_rate(fromArg, toArg)
+        rate, _ = self._get_rate(fromArg, toArg)
         if rate is None:
             return
         print(f'Курс {fromArg} -> {toArg}: {rate}' \
                 f'(обновлено: {rate})')
 
-    def _get_rate(self, fromArg: str, toArg: str) -> float:
+    def _get_rate(self, fromArg: str, toArg: str) -> Tuple[float, str]:
         """Get rate
         Checking currency
         If expired - update
@@ -459,8 +459,8 @@ class UseCases:
             target currency
         Returns
         ---------
-        float
-            
+        (float, str)
+            rate, updated at
         """
         if not isinstance(fromArg, str):
             raise TypeError("Неправильный тип исходной валюты")
@@ -481,7 +481,7 @@ class UseCases:
                 print("Такого курса сейчас нет")
                 return
 
-        return info["rate"]
+        return info["rate"], info["updated_at"]
 
     def handle_update_rates(self, args: List[str]) -> None:
         """Update rates handler

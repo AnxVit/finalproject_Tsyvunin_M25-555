@@ -3,7 +3,7 @@ import hashlib
 import os
 import secrets
 from datetime import datetime
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, Optional, Tuple
 
 from valutatrade_hub.core.exceptions import InsufficientFundsError
 
@@ -333,14 +333,14 @@ class Portfolio:
 
     def get_total_value(
             self, 
-            get_rate: Callable[[str, str], float],
+            get_rate: Callable[[str, str], Tuple[float, str]],
             base_currency: str ='USD',
         ):
         """Print all users wallets
         Parameters:
         -----------
-        get_rate: Callable[[str, str], float]
-            get rate of currency
+        get_rate: Callable[[str, str], Tuple[float, str]]
+            get rate of currency and last update
         base_currency: str
             code of base currency
         Returns:
@@ -352,7 +352,7 @@ class Portfolio:
         wallet_sum = 0 
         for currency, value in self._wallets.items():
             amount = value.balance
-            rate = get_rate(currency, base_currency)
+            rate, _ = get_rate(currency, base_currency)
             print(f"- {currency}: {amount} -> {rate * amount} {base_currency}")
             wallet_sum += rate * amount
         print("---------------------------------")
