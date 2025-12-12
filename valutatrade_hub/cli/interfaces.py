@@ -13,12 +13,17 @@ from valutatrade_hub.parser_service.api_clients import (
     ExchangeRateApiClient,
 )
 from valutatrade_hub.parser_service.config import CurrencyConfig, ParserConfig
-from valutatrade_hub.parser_service.storage import ExchageRateDatabase
+from valutatrade_hub.parser_service.storage import ExchangeRateDatabase
 from valutatrade_hub.parser_service.updater import RatesUpdater
 
 
 class App:
+    """The main program launch class
+    """
     def __init__(self):
+        """Program initialization
+        Creating the necessary entities
+        """
         settings = SettingsLoader()
         user_repo = UserDatabase(settings.get(const.USER_KEY))
         portfolio_repo = PortfolioDatabase(
@@ -31,12 +36,12 @@ class App:
         coin_gecko_client = CoinGeckoClient(config)
         exchange_rate_api_client = ExchangeRateApiClient(config)
 
-        exchage_rate_database = ExchageRateDatabase(
+        exchange_rate_database = ExchangeRateDatabase(
             settings.get(const.EXCHANGE_RATE_DATA), settings.get(const.RATE_KEY)
         )
         clients = [coin_gecko_client, exchange_rate_api_client]
 
-        updater = RatesUpdater(clients, exchage_rate_database)
+        updater = RatesUpdater(clients, exchange_rate_database)
 
         self._usecases = UseCases(
             settings, 
@@ -47,7 +52,19 @@ class App:
             config.currency.BASE_CURRENCY
         )
 
-    def _init_currencies(self, config: CurrencyConfig):
+    def _init_currencies(self, config: CurrencyConfig) -> None:
+        """ Currencies inizialization
+        Parameters
+        ----------
+        config: CurrencyConfig
+            currency config
+        Returns
+        -------
+        None 
+        """
+        if not isinstance(config, CurrencyConfig):
+            raise TypeError("Неправильный тип конфига валют")
+        
         for code, name in config.CRYPTO_ID_MAP.items():
             currencies.init_currecny(currencies.CryptoCurrency(name, code, "", 0.0))
         
@@ -55,6 +72,8 @@ class App:
             currencies.init_currecny(currencies.FiatCurrency(name, code, ""))
 
     def main_loop(self):
+        """ The main cycle of the program
+        """
         while True:
             user_input = self._enter_command()
             args = shlex.split(user_input)

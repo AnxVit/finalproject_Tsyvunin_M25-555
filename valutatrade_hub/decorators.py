@@ -9,6 +9,15 @@ from valutatrade_hub.core.exceptions import ApiRequestError
 
 
 def log_parser(func):
+    """Log parser decorator
+    Save and/or print logs 
+    Format:
+        - JSON
+        - TEXT
+    LogLevel:
+        - INFO
+        - DEBUG
+    """
     @wraps(func)
     def wrapper(*args, **kwargs):
         log = LogBuilder(
@@ -33,6 +42,15 @@ def log_parser(func):
     return wrapper
 
 def log_action(func):
+    """Log action decorator
+    Save and/or print logs 
+    Format:
+        - JSON
+        - TEXT
+    LogLevel:
+        - INFO
+        - DEBUG
+    """
     @wraps(func)
     def wrapper(self, *args, **kwargs):
         log = LogBuilder(
@@ -66,6 +84,8 @@ def log_action(func):
 
 
 class LogBuilder:
+    """ Log builder class
+    """
     def __init__(self, 
                 files_path: str,
                 file_name: str,
@@ -171,6 +191,8 @@ class LogBuilder:
                 raise ValueError("Неизвестный формат")
 
     def full_log(self):
+        """Concat full log
+        """
         match self.format:
             case "TEXT":
                 self.log_msg = self.level + " " + self.log_msg
@@ -180,6 +202,8 @@ class LogBuilder:
                 raise ValueError("Неизвестный формат")
             
     def save_log(self):
+        """Save log to file and/or print
+        """
         filename = self._filename()
 
         if self.level == "DEBUG":
@@ -195,6 +219,9 @@ class LogBuilder:
                     raise ValueError("Неизвестный формат")
                 
     def _filename(self):
+        """Get filename
+        If file is overwritting: next filename
+        """
         filename = self._file_name + self._ext
         if not os.path.isdir(self._files_path):
             os.mkdir(self._files_path)

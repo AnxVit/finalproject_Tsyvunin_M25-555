@@ -9,26 +9,56 @@ from valutatrade_hub.parser_service.config import ParserConfig
 
 
 class BaseApiClient(ABC):
+    """API Client abstract class
+    """
     @abstractmethod
     def fetch_rates() -> dict:
+        """Fetch rates from source
+        """
         pass
     
     @property
     @abstractmethod
     def name() -> str:
+        """Name of source
+        """
         pass 
 
     @abstractmethod
     def get_last_meta(self) -> dict:
+        """Last meta of request
+        """
         pass
 
 class CoinGeckoClient(BaseApiClient):
+    """CoinGecko API Client
+    Attributes:
+    -----------
+    currency: currencies
+    config: config of coingecko
+    _settings: settings of request
+    _meta: meta of last request
+    """
     def __init__(self, config: ParserConfig):
+        if not isinstance(config, ParserConfig):
+            raise TypeError("Неправильный тип конфига парсера")
+        
+        if not config.currency:
+            raise ValueError("Информация о валютах обязательна в конфиге")
+        
         self.currency = config.currency
+        if not config.dialer or not config.dialer.coingecko:
+            raise ValueError("Информация о API обязательна в конфиге")
         self._config = config.dialer.coingecko
+
+        if not config.dialer.settings:
+            raise ValueError("Информация о параметрах API обязательна в конфиге")
         self._settings = config.dialer.settings
 
-    def fetch_rates(self):
+    def fetch_rates(self) -> dict:
+        """Fetch rates from CoinGecko API client
+        Save meta-data about request
+        """
         cryptos = list(map(
             lambda x: self.currency.CRYPTO_ID_MAP[x], 
             self.currency.CRYPTO_CURRENCIES)
@@ -58,7 +88,18 @@ class CoinGeckoClient(BaseApiClient):
         self._save_last_meta(meta)
         return self._parse_response(response.json())
         
-    def _parse_response(self, response: dict):
+    def _parse_response(self, response: dict) -> dict:
+        """Parse raw response to required format
+        Parameters:
+        -----------
+        response: dict
+            raw response from CoinGecko
+        
+        Returns:
+        --------
+        dict
+            required format
+        """
         if not isinstance(response, dict):
             raise ValueError("ответ должен быть в формате json")
         res = {}
@@ -79,23 +120,49 @@ class CoinGeckoClient(BaseApiClient):
 
     @property
     def name(self):
+        """CoinGecko name"""
         return self._config.COINGECKO
     
     def _save_last_meta(self, meta):
+        """Save meta in cache"""
+        if not isinstance(dict):
+            raise TypeError("Неправильный тип мета")
         self._meta = meta
 
     def get_last_meta(self):
+        """Get meta of last request"""
         meta = self._meta
         self._meta = None
         return meta
     
 class ExchangeRateApiClient(BaseApiClient):
+    """ExchangeRate-API API Client
+    Attributes:
+    -----------
+    currency: currencies
+    config: config of ExchangeRate-API
+    _settings: settings of request
+    _meta: meta of last request
+    """
     def __init__(self, config: ParserConfig):
+        if not isinstance(config, ParserConfig):
+            raise TypeError("Неправильный тип конфига парсера")
+        
+        if not config.currency:
+            raise ValueError("Информация о валютах обязательна в конфиге")
         self.currency = config.currency
+
+        if not config.dialer or not config.dialer.exchangerate_api:
+            raise ValueError("Информация о API обязательна в конфиге")
         self._config = config.dialer.exchangerate_api
+        if not config.dialer.settings:
+            raise ValueError("Информация о параметрах API обязательна в конфиге")
         self._settings = config.dialer.settings
 
-    def fetch_rates(self):
+    def fetch_rates(self) -> dict:
+        """Fetch rates from ExchangeRate-API client
+        Save meta-data about request
+        """
         res = {}
         for fiat in self.currency:
             request = self._url + f"/{self._key}/latest/{fiat.lower()}"
@@ -123,7 +190,18 @@ class ExchangeRateApiClient(BaseApiClient):
             res.update(parse_response)
         return res
     
-    def _parse_response(self, response: dict):
+    def _parse_response(self, response: dict) -> dict:
+        """Parse raw response to required format
+        Parameters:
+        -----------
+        response: dict
+            raw response from Exchangeate-API
+        
+        Returns:
+        --------
+        dict
+            required format
+        """
         if not isinstance(response, dict):
             raise ValueError("ответ должен быть в формате json")
         res = {}
@@ -140,12 +218,17 @@ class ExchangeRateApiClient(BaseApiClient):
         
     @property
     def name(self):
+        """Exchangeate-API name"""
         return self._config.EXCHANGERATE_API
     
-    def _save_last_meta(self, meta):
+    def _save_last_meta(self, meta: dict):
+        """Save meta in cache"""
+        if not isinstance(dict):
+            raise TypeError("Неправильный тип мета")
         self._meta = meta
 
-    def get_last_meta(self):
+    def get_last_meta(self) -> dict:
+        """Get meta of last request"""
         meta = self._meta
         self._meta = None
         return meta

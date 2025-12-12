@@ -1,3 +1,4 @@
+from typing import List, Optional
 
 import valutatrade_hub.core.currencies as currencies
 import valutatrade_hub.core.models as models
@@ -9,6 +10,17 @@ from valutatrade_hub.parser_service.updater import RatesUpdater
 
 
 class UseCases:
+    """ Business logic class
+    Attributes:
+    -------------
+    settings: settings
+    user_repo: users repository
+    portfolio_repo: portfolio repository
+    rate_repo: rates repository
+    updater: rates updater
+    base_currency: code of base currency
+    _user: login user
+    """
     def __init__(self,
                 settings: SettingsLoader,
                 user_repo: UserDatabase,
@@ -16,15 +28,65 @@ class UseCases:
                 rate_repo: RateDatabase,
                 updater: RatesUpdater,
                 base_currency: str):
-        self._settings = settings
+        """Initializes the Usecases instance.
+        Parameters:
+        -----------
+        settings: SettingsLoader
+            settings
+        user_repo: UserDatabase
+            users repository
+        portfolio_repo: PortfolioDatabase
+            portfolio repository
+        rate_repo: RateDatabase
+            rates repository
+        updater: RatesUpdater
+            rates updater
+        base_currency: str
+            code of base currency
+        """
+        if not isinstance(settings, SettingsLoader):
+            raise TypeError("Неправильный тип settings")
+        self.user_repo = settings
+
+        if not isinstance(user_repo, UserDatabase):
+            raise TypeError("Неправильный тип user repo")
         self._user_repo = user_repo
+
+        if not isinstance(portfolio_repo, PortfolioDatabase):
+            raise TypeError("Неправильный тип portfolio repo")
         self._portfolio_repo = portfolio_repo
+
+        if not isinstance(rate_repo, RateDatabase):
+            raise TypeError("Неправильный тип rate repo")
         self._rate_repo = rate_repo
+        
+        if not isinstance(updater, RatesUpdater):
+            raise TypeError("Неправильный тип updater")
         self._updater = updater
-        self._user = None
+
+        if not isinstance(base_currency, str):
+            raise TypeError("Неправильный тип base currency")
+        currencies.get_currency(base_currency)
         self._base_currency = base_currency
 
+        self._user = None
+
     def handle_register(self, args):
+        """Register user handler
+        Parameters:
+        -------------
+        args: list[str]
+            split user's input
+        Returns
+        ---------
+        None
+        """
+        if not isinstance(args, list):
+            raise TypeError("Неправильный тип args")
+        for arg in args:
+            if not isinstance(arg, str):
+                raise TypeError("Неправильный тип arg")
+            
         if len(args) != 5:
             raise ValueError("Неправильный ввод")
         
@@ -36,7 +98,24 @@ class UseCases:
         password = args[4]
         self._register(username, password)    
 
-    def _register(self, username: str, password: str):
+    def _register(self, username: str, password: str) -> None:
+        """Register user
+        Parameters:
+        -------------
+        username: str
+            user name
+        password: str
+            password to register
+
+        Returns
+        ---------
+        None
+        """
+        if not isinstance(username, str):
+            raise TypeError("Неправильный тип имени")
+        if not isinstance(password, str):
+            raise TypeError("Неправильный тип пароля")
+        
         user = self._user_repo.find(username)
         if user is not None:
             raise ValueError(f"Имя пользователя '{username}' уже занято")
@@ -55,7 +134,22 @@ class UseCases:
             f"Войдите: login --username {username} --password ****")
 
 
-    def handle_login(self, args):
+    def handle_login(self, args: List[str]) -> None:
+        """Login user handler
+        Parameters:
+        -------------
+        args: list[str]
+            split user's input
+        Returns
+        ---------
+        None
+        """
+        if not isinstance(args, list):
+            raise TypeError("Неправильный тип args")
+        for arg in args:
+            if not isinstance(arg, str):
+                raise TypeError("Неправильный тип arg")
+            
         if len(args) != 5:
             raise ValueError("Неправильный ввод")
         
@@ -68,6 +162,23 @@ class UseCases:
         self._login(username, password)
 
     def _login(self, username, password):
+        """Login user
+        Parameters:
+        -------------
+        username: str
+            user name
+        password: str
+            password to login
+
+        Returns
+        ---------
+        None
+        """
+        if not isinstance(username, str):
+            raise TypeError("Неправильный тип имени")
+        if not isinstance(password, str):
+            raise TypeError("Неправильный тип пароля")
+            
         user = self._user_repo.find(username)
         if not user:
             raise ValueError(f"Пользователь '{username}' не найден")
@@ -78,7 +189,21 @@ class UseCases:
         print(f"Вы вошли как '{username}'")
         
 
-    def handle_show_portfolio(self, args):
+    def handle_show_portfolio(self, args: List[str]) -> None:
+        """Show portfolio handler
+        Parameters:
+        -------------
+        args: list[str]
+            split user's input
+        Returns
+        ---------
+        None
+        """
+        if not isinstance(args, list):
+            raise TypeError("Неправильный тип args")
+        for arg in args:
+            if not isinstance(arg, str):
+                raise TypeError("Неправильный тип arg")
         base = self._base_currency
         if len(args) == 3:
             if args[1] == "--base":
@@ -97,7 +222,20 @@ class UseCases:
             
         self._show_portfolio(base)
         
-    def _show_portfolio(self, base: str):
+    def _show_portfolio(self, base: str) -> None:
+        """Show user's portfolio
+        Parameters:
+        -------------
+        base: str
+            code of target currency
+
+        Returns
+        ---------
+        None
+        """
+        if not isinstance(base, str):
+            raise TypeError("Неправильный тип базовой валюты")
+        
         currencies.get_currency(base)
         portfolio = self._portfolio_repo.find_by_user(self._user.user_id) 
         if not portfolio:
@@ -108,7 +246,22 @@ class UseCases:
         print(f"Портфель пользователя '{self._user.username}' (база: {base}):")
         portfolio.get_total_value(self._get_rate, base)
 
-    def handle_buy(self, args):
+    def handle_buy(self, args: List[str]) -> None:
+        """Buy handler
+        Parameters:
+        -------------
+        args: list[str]
+            split user's input
+        Returns
+        ---------
+        None
+        """
+        if not isinstance(args, list):
+            raise TypeError("Неправильный тип args")
+        for arg in args:
+            if not isinstance(arg, str):
+                raise TypeError("Неправильный тип arg")
+            
         if len(args) != 5:
             raise ValueError("Неправильная команда")
         
@@ -127,14 +280,33 @@ class UseCases:
         self._buy(currency, amount)
 
     @dec.log_action
-    def _buy(self, currency, amount):
+    def _buy(self, currency: str, amount: float) -> float:
+        """Buy amount currency
+        Parameters:
+        -------------
+        currency: str
+            code of currency
+        amount: float
+            amount of currency to buy
+        Returns
+        ---------
+        float
+            rate of currency
+        """
+        if not isinstance(currency, str):
+            raise TypeError("Неправильный тип валюты")
+        if not isinstance(amount, float):
+            raise TypeError("Неправильный тип кол-ва валюты")
+        
+        if amount <= 0:
+            raise ValueError("Кол-во валюты должно быть больше 0")
         currencies.get_currency(currency)
         
         portfolio = self._portfolio_repo.find_by_user(self._user.user_id) 
         if not portfolio:
             raise ValueError("Портфель пользователя не найден")
         
-        rate = self._get_rate(currency, self._base_currency, False)
+        rate = self._get_rate(currency, self._base_currency)
         if rate is None:
             return
         
@@ -155,7 +327,22 @@ class UseCases:
         print(f"Оценочная стоимость покупки: {amount * rate} {self._base_currency}")
         return rate
 
-    def handle_sell(self, args):
+    def handle_sell(self, args: List[str]) -> None:
+        """Sell handler
+        Parameters:
+        -------------
+        args: list[str]
+            split user's input
+        Returns
+        ---------
+        None
+        """
+        if not isinstance(args, list):
+            raise TypeError("Неправильный тип args")
+        for arg in args:
+            if not isinstance(arg, str):
+                raise TypeError("Неправильный тип arg")
+            
         if len(args) != 5:
             raise ValueError("Неправильная команда")
         
@@ -174,14 +361,33 @@ class UseCases:
         self._sell(currency, amount)
 
     @dec.log_action
-    def _sell(self, currency: str, amount: float | int):
+    def _sell(self, currency: str, amount: float) -> float:
+        """Sell amount currency
+        Parameters:
+        -------------
+        currency: str
+            code of currency
+        amount: float
+            amount of currency to sell
+        Returns
+        ---------
+        float
+            rate of currency
+        """
+        if not isinstance(currency, str):
+            raise TypeError("Неправильный тип валюты")
+        if not isinstance(amount, float):
+            raise TypeError("Неправильный тип кол-ва валюты")
+        
+        if amount <= 0:
+            raise ValueError("Кол-во валюты должно быть больше 0")
         currencies.get_currency(currency)
 
         portfolio = self._portfolio_repo.find_by_user(self._user.user_id)
         if not portfolio:
             raise ValueError("Портфель пользователя не найден")
         
-        rate = self._get_rate(currency, self._base_currency, False)
+        rate = self._get_rate(currency, self._base_currency)
         if rate is None:
             return
         
@@ -206,7 +412,23 @@ class UseCases:
         print(f"Оценочная выручка: {amount * rate} {self._base_currency}")
         return rate
     
-    def handle_get_rate(self, args):
+    def handle_get_rate(self, args: List[str]) -> None:
+        """Get rate handler
+        Checking user's input 
+        Parameters:
+        -------------
+        args: list[str]
+            split user's input
+        Returns
+        ---------
+        None
+        """
+        if not isinstance(args, list):
+            raise TypeError("Неправильный тип args")
+        for arg in args:
+            if not isinstance(arg, str):
+                raise TypeError("Неправильный тип arg")
+            
         if len(args) != 5:
             raise ValueError("Неправильная команда")
         
@@ -218,9 +440,31 @@ class UseCases:
         
         fromArg = args[2]
         toArg = args[4]
-        self._get_rate(fromArg, toArg, True)
+        rate = self._get_rate(fromArg, toArg)
+        if rate is None:
+            return
+        print(f'Курс {fromArg} -> {toArg}: {rate}' \
+                f'(обновлено: {rate})')
 
-    def _get_rate(self, fromArg: str, toArg: str, is_printed: bool):
+    def _get_rate(self, fromArg: str, toArg: str) -> float:
+        """Get rate
+        Checking currency
+        If expired - update
+        Parameters:
+        -------------
+        fromArg: str
+            source currency
+        toArg: str
+            target currency
+        Returns
+        ---------
+        float
+            
+        """
+        if not isinstance(fromArg, str):
+            raise TypeError("Неправильный тип исходной валюты")
+        if not isinstance(toArg, str):
+            raise TypeError("Неправильный тип целевой валюты")
         currencies.get_currency(fromArg)
         currencies.get_currency(toArg)
 
@@ -236,13 +480,26 @@ class UseCases:
                 print("Такого курса сейчас нет")
                 return
 
-        if is_printed:
-            print(f'Курс {fromArg} -> {toArg}: {info["rate"]}' \
-                f'(обновлено: {info["updated_at"]})')
-
         return info["rate"]
 
-    def handle_update_rates(self, args):
+    def handle_update_rates(self, args: List[str]) -> None:
+        """Update rates handler
+        Checking user's input 
+        Update rates
+        Parameters:
+        -------------
+        args: list[str]
+            split user's input
+        Returns
+        ---------
+        None
+        """
+        if not isinstance(args, list):
+            raise TypeError("Неправильный тип args")
+        for arg in args:
+            if not isinstance(arg, str):
+                raise TypeError("Неправильный тип arg")
+            
         if len(args) == 1:
             self._updater.run_update()
             return
@@ -256,7 +513,23 @@ class UseCases:
         
         raise ValueError("Неправильный ввод")
 
-    def handle_show_rates(self, args):
+    def handle_show_rates(self, args: List[str]) -> None:
+        """ Show rates handler
+        Checking user's input 
+        Parameters:
+        -------------
+        args: list[str]
+            split user's input
+        Returns
+        ---------
+        None
+        """
+        if not isinstance(args, list):
+            raise TypeError("Неправильный тип args")
+        for arg in args:
+            if not isinstance(arg, str):
+                raise TypeError("Неправильный тип arg")
+            
         if len(args) != 3:
             raise ValueError("Неправильная команда")
         
@@ -276,7 +549,19 @@ class UseCases:
         
         self._show_rates(currency, top)
 
-    def _show_rates(self, currency, top):
+    def _show_rates(self, currency: Optional[str], top: Optional[int]) -> None:
+        """Show a list of current courses from 
+        the local cache with the ability to filter.
+        Parameters
+        ----------
+        currency: Optional[str]
+            code of currency
+        top: Optional[int]
+            N most expensive cryptocurrencies
+        Returns
+        -------
+        None
+        """
         from_to = None
         if currency is not None:
             currencies.get_currency(currency)
