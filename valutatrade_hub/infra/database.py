@@ -52,7 +52,7 @@ class DatabaseManager:
         --------
         None
         """
-        if not isinstance(data, dict):
+        if not isinstance(data, (dict, list)):
             raise TypeError("Неправильный тип сохранения данных")
         with open(self._path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=4)
@@ -96,7 +96,7 @@ class UserDatabase(DatabaseManager):
         --------
         None
         """
-        if not isinstance(data, dict):
+        if not isinstance(data, list):
             raise TypeError("Неправильный тип сохранения данных")
         super().save(data)
         self._cache = None
@@ -187,7 +187,7 @@ class PortfolioDatabase(DatabaseManager):
         --------
         None
         """
-        if not isinstance(data, dict):
+        if not isinstance(data, list):
             raise TypeError("Неправильный тип сохранения данных")
         super().save(data)
         self._cache = None
