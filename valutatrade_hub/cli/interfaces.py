@@ -74,6 +74,7 @@ class App:
     def main_loop(self):
         """ The main cycle of the program
         """
+        self.show_help(const.COMMANDS)
         while True:
             user_input = self._enter_command()
             args = shlex.split(user_input)
@@ -96,6 +97,10 @@ class App:
                         self._usecases.handle_update_rates(args)
                     case const.SHOW_RATES_COMMAND:
                         self._usecases.handle_show_rates(args)
+                    case const.EXIT_COMMAND:
+                        return
+                    case const.HELP_COMMAND:
+                        self.show_help(const.COMMANDS)
                     case _:
                         print(f"Функции {command} нет. Попробуйте снова.")
             except (ValueError, TypeError) as e:
@@ -125,3 +130,20 @@ class App:
         command = prompt.string('Введите команду: ')
         print()
         return command
+    
+    def show_help(self, COMMANDS):
+        '''
+        Show acceptable commands
+
+        Parameters
+        ----------
+        COMMANDS: dict
+            command -> description
+
+        Returns
+        -------
+        None
+        '''
+        print("\nДоступные команды:")
+        for command, description in COMMANDS.items():
+            print(f"{command:<16} - {description}")

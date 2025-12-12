@@ -1,7 +1,7 @@
 [project]
 name = "finalproject-tsyvunin-m25-555"
 version = "0.1.0"
-description = ""
+description = "A platform for tracking and simulating currency trading"
 authors = [
     {name = "Vitaliy",email = "vcyvunin@gmail.com"}
 ]
