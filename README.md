@@ -138,3 +138,6 @@ show-rates (--top <int> | --currency <str>)
 ```
 export EXCHANGERATE_API_KEY=<api-key>
 ```
+
+## Пример работы
+[![asciicast](https://asciinema.org/a/Aibhh5xNpo4Fv48XQqmF9sFG0)](https://asciinema.org/a/Aibhh5xNpo4Fv48XQqmF9sFG0)
