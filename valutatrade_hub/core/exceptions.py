@@ -39,14 +39,14 @@ class CurrencyNotFoundError(Exception):
 class ApiRequestError(Exception):
     """The exception is an external error when accessing an external API.
     """
-    def __init__(self, reason: str):
+    def __init__(self, reason: str | Exception):
         """Initializing an external API error exception
         Parameters:
         ------------
         reason: str
             reason of error
         """
-        if not isinstance(reason, str):
+        if not isinstance(reason, (str, Exception)):
             raise TypeError("Неправильный тип причины ошибки")
         msg = f"Ошибка при обращении к внешнему API: {reason}"
         super().__init__(msg)

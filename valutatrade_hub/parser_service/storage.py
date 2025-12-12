@@ -97,6 +97,8 @@ class ExchangeRateDatabase:
             raise TypeError("Неправильный тип времени")
         self._start = True
         data_pairs = self._load_actual().get("pairs")
+        if not data_pairs:
+            data_pairs = {}
         self._data = {"pairs": data_pairs, "last_refresh": start_update}
         self._temp_data = {}
 
@@ -135,7 +137,7 @@ class ExchangeRateDatabase:
         for from_to, info in exchange_rate.items():
             list_rates = data.get(from_to)
             if list_rates is None:
-                data[from_to] = list(info)
+                data[from_to] = [info]
             else:
                 data[from_to].append(info)
         self._save_exchange(data)

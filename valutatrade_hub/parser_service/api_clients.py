@@ -77,7 +77,7 @@ class CoinGeckoClient(BaseApiClient):
             raise ApiRequestError(e)
 
         end = time.time()
-        request_ms = int((end - start)* self._settings.ETAG)
+        request_ms = int((end - start)* self._settings.MILLISECOND_MULTI)
         etag = response.headers.get(self._settings.ETAG)
         meta = {
             "raw_id": cryptos,
@@ -125,7 +125,7 @@ class CoinGeckoClient(BaseApiClient):
     
     def _save_last_meta(self, meta):
         """Save meta in cache"""
-        if not isinstance(dict):
+        if not isinstance(meta, dict):
             raise TypeError("Неправильный тип мета")
         self._meta = meta
 
@@ -164,8 +164,9 @@ class ExchangeRateApiClient(BaseApiClient):
         Save meta-data about request
         """
         res = {}
-        for fiat in self.currency:
-            request = self._url + f"/{self._key}/latest/{fiat.lower()}"
+        for fiat in self.currency.FIAT_CURRENCIES:
+            request = self._config.EXCHANGERATE_API_URL
+            request += f"/{self._config.EXCHANGERATE_API_KEY}/latest/{fiat.lower()}"
             try:
                 start = time.time()
                 response = requests.get(request, timeout=self._settings.REQUEST_TIMEOUT)
@@ -175,7 +176,7 @@ class ExchangeRateApiClient(BaseApiClient):
             except RequestException as e:
                 raise ApiRequestError(e)
             
-            parse_response, status = self._parse_response(response.json())
+            parse_response = self._parse_response(response.json())
 
             end = time.time()
             request_ms = int((end - start)* self._settings.MILLISECOND_MULTI)
@@ -207,9 +208,9 @@ class ExchangeRateApiClient(BaseApiClient):
         res = {}
         base_code = response.get("base_code", "")
         conversion_rates = response.get("conversion_rates", {})
-        for fiat in self.currency:
+        for fiat in self.currency.FIAT_CURRENCIES:
             from_to = base_code + "_" + fiat
-            rate = conversion_rates.get(fiat, None)
+            rate = conversion_rates.get(fiat)
             if rate is None:
                 continue
             res[from_to] = rate
@@ -223,7 +224,7 @@ class ExchangeRateApiClient(BaseApiClient):
     
     def _save_last_meta(self, meta: dict):
         """Save meta in cache"""
-        if not isinstance(dict):
+        if not isinstance(meta, dict):
             raise TypeError("Неправильный тип мета")
         self._meta = meta
 

@@ -44,9 +44,10 @@ class UseCases:
         base_currency: str
             code of base currency
         """
+    
         if not isinstance(settings, SettingsLoader):
             raise TypeError("Неправильный тип settings")
-        self.user_repo = settings
+        self._settings = settings
 
         if not isinstance(user_repo, UserDatabase):
             raise TypeError("Неправильный тип user repo")

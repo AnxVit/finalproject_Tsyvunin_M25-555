@@ -281,8 +281,10 @@ class RateDatabase(DatabaseManager):
         if ttl <= 0:
             raise ValueError("TTL должен быть больше нуля")
         
-        data = self.load()
-        pairs = data["pairs"]
+        data = self._data()
+        pairs = data.get("pairs")
+        if not pairs:
+            return
         info = pairs.get(course)
         if info is None:
             return
@@ -310,13 +312,15 @@ class RateDatabase(DatabaseManager):
 
         Returns:
         --------
-        List[Tuple[[str, dict]]]
+        List[Tuple[[str, dict]]] | None
             info about rates
         """
     
-        data = self.load()
-        pairs = data["pairs"]
-        last_refresh = data["last_refresh"]
+        data = self._data()
+        pairs = data.get("pairs")
+        if not pairs:
+            return
+        last_refresh = data.get("last_refresh")
         
         if course is not None:
             if not isinstance(course, str):
@@ -332,9 +336,18 @@ class RateDatabase(DatabaseManager):
             
             sorted_rates = sorted(
                 pairs.items(), 
-                key=lambda x: x[1]['rate'], 
+                key=lambda x: x[1].get('rate'), 
                 reverse=True
             )
             return sorted_rates[:top], last_refresh
     
         return list(pairs), last_refresh
+    
+    def _data(self):
+        """Get data from cache with check"""
+        data = self.load()
+        pairs = data.get("pairs")
+        if not pairs:
+            self._cache = None
+            data = self.load()
+        return data
